@@ -204,6 +204,11 @@ async def serve_favicon():
 async def serve_jobs():
     return serve_html(FRONTEND_DIR / "jobs.html")
 
+@app.api_route("/active-jobs", methods=["GET", "HEAD"])
+@app.api_route("/active-jobs.html", methods=["GET", "HEAD"])
+async def serve_active_jobs():
+    return serve_html(FRONTEND_DIR / "active-jobs.html")
+
 @app.api_route("/jobs/{slug}", methods=["GET", "HEAD"])
 async def serve_article(slug: str):
     path = FRONTEND_DIR / "jobs" / slug

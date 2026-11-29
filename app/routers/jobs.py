@@ -249,3 +249,16 @@ async def get_jobs_stats():
         "formatted_companies": f"{total_companies:,}+"
     }
 
+
+@router.get("/manual")
+async def get_active_manual_jobs():
+    """Return all active manually curated jobs for the Active Jobs page."""
+    from app.database import get_manual_jobs
+    jobs = await asyncio.to_thread(get_manual_jobs, True)
+    return {
+        "success": True,
+        "total_count": len(jobs),
+        "results": jobs,
+    }
+
+

@@ -14,6 +14,7 @@ now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 pages = [
     ("https://corporateguild.com/", "1.0", "daily"),
     ("https://corporateguild.com/jobs.html", "0.9", "daily"),
+    ("https://corporateguild.com/active-jobs.html", "0.9", "daily"),
     ("https://corporateguild.com/articles.html", "0.9", "daily"),
     ("https://corporateguild.com/portfolio.html", "0.8", "weekly"),
     ("https://corporateguild.com/contact.html", "0.7", "monthly"),

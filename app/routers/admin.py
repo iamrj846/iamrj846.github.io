@@ -549,3 +549,68 @@ async def admin_notify_search_engines(
     result = await asyncio.to_thread(run_search_engine_notifications)
     return {"success": True, "message": "Search engine notification completed.", "details": result}
 
+
+class ManualJobCreateRequest(BaseModel):
+    title: str
+    company_name: str
+    expected_compensation: str
+    apply_link: str
+    location: Optional[str] = "India"
+    employment_type: Optional[str] = "Full time"
+    workplace_type: Optional[str] = "Hybrid"
+    experience_level: Optional[str] = "Mid-Senior"
+
+
+@router.get("/manual-jobs")
+async def admin_list_manual_jobs(admin_user: Dict[str, Any] = Depends(verify_admin_session)):
+    from app.database import get_manual_jobs
+    jobs = get_manual_jobs(active_only=False)
+    return {"success": True, "jobs": jobs, "total": len(jobs)}
+
+
+@router.post("/manual-jobs")
+async def admin_create_manual_job(
+    payload: ManualJobCreateRequest,
+    admin_user: Dict[str, Any] = Depends(verify_admin_session),
+):
+    from app.database import create_manual_job
+
+    title = payload.title.strip()
+    company_name = payload.company_name.strip()
+    expected_compensation = payload.expected_compensation.strip()
+    apply_link = payload.apply_link.strip()
+
+    if len(title) < 2:
+        raise HTTPException(status_code=400, detail="Job title must be at least 2 characters.")
+    if len(company_name) < 2:
+        raise HTTPException(status_code=400, detail="Company name must be at least 2 characters.")
+    if not expected_compensation:
+        raise HTTPException(status_code=400, detail="Expected compensation is required.")
+    if not (apply_link.startswith("http://") or apply_link.startswith("https://")):
+        raise HTTPException(status_code=400, detail="Direct apply link must start with http:// or https://.")
+
+    job = create_manual_job(
+        title=title,
+        company_name=company_name,
+        expected_compensation=expected_compensation,
+        apply_link=apply_link,
+        location=payload.location or "India",
+        employment_type=payload.employment_type or "Full time",
+        workplace_type=payload.workplace_type or "Hybrid",
+        experience_level=payload.experience_level or "Mid-Senior",
+    )
+    return {"success": True, "message": "Active job created successfully.", "job": job}
+
+
+@router.delete("/manual-jobs/{job_id}")
+async def admin_delete_manual_job(
+    job_id: int,
+    admin_user: Dict[str, Any] = Depends(verify_admin_session),
+):
+    from app.database import delete_manual_job
+    deleted = delete_manual_job(job_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Manual job not found.")
+    return {"success": True, "message": f"Manual job #{job_id} deleted successfully."}
+
+

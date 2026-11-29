@@ -758,6 +758,101 @@
         text-align: center;
       }
     }
+
+    /* Manual Active Jobs Form & Native Dialog */
+    .manual-job-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .manual-job-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .manual-job-field label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--txt);
+    }
+    .manual-job-field input,
+    .manual-job-field select {
+      font: inherit;
+      font-size: max(1rem, 0.9rem);
+      padding: 9px 12px;
+      min-height: 42px;
+      border-radius: 10px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--txt);
+      box-sizing: border-box;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .manual-job-field input:focus-visible,
+    .manual-job-field select:focus-visible {
+      outline: 2px solid #4F46E5;
+      outline-offset: 1px;
+    }
+    .manual-job-field :is(input, select):user-invalid {
+      border-color: #DC2626;
+      background-color: #FEF2F2;
+    }
+    .manual-job-field :is(input, select):user-valid {
+      border-color: #10B981;
+    }
+    .manual-job-hint {
+      font-size: 11.5px;
+      color: var(--txt-muted);
+    }
+    .manual-job-status {
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 20px;
+      margin-top: 8px;
+    }
+    dialog.cg-confirm-dialog {
+      border: 1px solid var(--bdr);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 420px;
+      width: calc(100% - 32px);
+      background: #FFFFFF;
+      color: var(--txt);
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    }
+    dialog.cg-confirm-dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog.cg-confirm-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.48);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    .cg-dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .btn-dialog-cancel {
+      padding: 8px 16px;
+      border-radius: 9px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--txt);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-dialog-delete {
+      padding: 8px 16px;
+      border-radius: 9px;
+      border: none;
+      background: #DC2626;
+      color: #FFFFFF;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -1376,11 +1471,114 @@
       </div>
     </div>
 
+    <!-- Panel 9: Manual Active Jobs Management -->
+    <div class="admin-panel" id="panelManualJobs">
+      <div class="admin-panel-header" onclick="toggleAdminPanel('panelManualJobs')">
+        <div class="admin-panel-title-group">
+          <span class="admin-panel-title">📌 Manual Active Jobs Management</span>
+          <span class="badge badge-green" id="manualJobsCountBadge">0 active</span>
+          <span class="admin-panel-subtitle">Curated jobs published directly to the public Active Jobs page (/active-jobs.html)</span>
+        </div>
+        <div class="admin-panel-chevron">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+      </div>
+      <div class="admin-panel-body">
+        <form id="manualJobForm" aria-labelledby="manualJobFormHeading">
+          <h3 id="manualJobFormHeading" style="font-size: 15px; font-weight: 800; margin: 0 0 12px 0; color: var(--txt);">Add New Active Job</h3>
+          <div class="manual-job-form-grid">
+            <div class="manual-job-field">
+              <label for="mjTitle">Job Title <span aria-hidden="true">*</span></label>
+              <input type="text" id="mjTitle" name="title" required minlength="2" placeholder="e.g. Senior Backend Engineer" />
+            </div>
+            <div class="manual-job-field">
+              <label for="mjCompany">Company Name <span aria-hidden="true">*</span></label>
+              <input type="text" id="mjCompany" name="company_name" required minlength="2" placeholder="e.g. Razorpay" />
+            </div>
+            <div class="manual-job-field">
+              <label for="mjComp">Expected Compensation <span aria-hidden="true">*</span></label>
+              <input type="text" id="mjComp" name="expected_compensation" required placeholder="e.g. ₹24 – 36 LPA" aria-describedby="mjCompHint" />
+              <span id="mjCompHint" class="manual-job-hint">Displayed as a compensation badge on Active Jobs.</span>
+            </div>
+            <div class="manual-job-field">
+              <label for="mjApply">Direct Apply Link <span aria-hidden="true">*</span></label>
+              <input type="url" id="mjApply" name="apply_link" required pattern="https?://.+" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://company.com/careers/job-123" />
+            </div>
+            <div class="manual-job-field">
+              <label for="mjLocation">Location</label>
+              <input type="text" id="mjLocation" name="location" value="India" placeholder="e.g. Bengaluru, India" />
+            </div>
+            <div class="manual-job-field">
+              <label for="mjEmployment">Employment Type</label>
+              <select id="mjEmployment" name="employment_type">
+                <option value="Full time" selected>Full time</option>
+                <option value="Internship">Internship</option>
+                <option value="Contract">Contract</option>
+                <option value="Part time">Part time</option>
+              </select>
+            </div>
+            <div class="manual-job-field">
+              <label for="mjWorkplace">Workplace Type</label>
+              <select id="mjWorkplace" name="workplace_type">
+                <option value="Hybrid" selected>Hybrid</option>
+                <option value="Remote">Remote</option>
+                <option value="In office">In office</option>
+              </select>
+            </div>
+            <div class="manual-job-field">
+              <label for="mjExperience">Experience Level</label>
+              <select id="mjExperience" name="experience_level">
+                <option value="Mid-Senior" selected>Mid-Senior</option>
+                <option value="Entry level">Entry level</option>
+                <option value="Senior">Senior</option>
+                <option value="Manager">Manager</option>
+                <option value="Director">Director</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <button type="submit" id="mjSubmitBtn" class="btn-add-user">+ Publish to Active Jobs</button>
+            <a href="/active-jobs.html" target="_blank" rel="noopener noreferrer" style="font-size: 13px; font-weight: 600; color: #4F46E5; text-decoration: underline;">View Live Active Jobs Page ↗</a>
+          </div>
+          <div id="manualJobStatus" class="manual-job-status" role="status" aria-live="polite"></div>
+        </form>
+
+        <div class="table-responsive" style="margin-top: 20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Job Title</th>
+                <th>Company</th>
+                <th>Expected Compensation</th>
+                <th>Direct Apply Link</th>
+                <th>Created (IST)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="manualJobsTableBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--txt-muted); padding: 20px;">Loading manual jobs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- Admin Footer -->
     <footer style="margin-top: 36px; padding: 20px 0; border-top: 1px solid var(--bdr); text-align: center; color: var(--txt-muted); font-size: 13px;">
       CorporateGuild Administrative Console &bull; Support &amp; Assistance: <a href="mailto:support@corporateguild.com" style="color: var(--accent); text-decoration: underline; font-weight: 600;">support@corporateguild.com</a>
     </footer>
   </div>
+
+  <!-- Confirm Delete Manual Job Dialog -->
+  <dialog id="confirmDeleteManualJobDialog" class="cg-confirm-dialog" aria-labelledby="confirmDeleteManualJobTitle">
+    <h2 id="confirmDeleteManualJobTitle" style="font-size: 18px; font-weight: 800; margin: 0 0 8px 0;">Delete Active Job?</h2>
+    <p id="confirmDeleteManualJobDesc" style="font-size: 13.5px; color: var(--txt-muted); margin: 0;">This job will be permanently removed from the Active Jobs page.</p>
+    <form method="dialog" class="cg-dialog-actions">
+      <button type="submit" value="cancel" class="btn-dialog-cancel" autofocus>Cancel</button>
+      <button type="submit" value="delete" class="btn-dialog-delete">Delete</button>
+    </form>
+  </dialog>
 
   <!-- Add User Modal -->
   <div class="auth-overlay" id="addUserModal" style="display: none;">
@@ -1775,6 +1973,8 @@
         } else if (contactsRes.status !== 401 && contactsRes.status !== 403) {
           document.getElementById('inquiriesTableBody').innerHTML = `<tr><td colspan="8" style="text-align: center; color: #EF4444; padding: 24px;">Failed to load inquiries (Status ${contactsRes.status || 'Connection Error'}).</td></tr>`;
         }
+
+        await loadManualJobs();
       } catch (e) {
         console.error('Failed to load admin dashboard data:', e);
       }
@@ -2595,6 +2795,124 @@
         }
       }
     });
+
+    // ══ MANUAL ACTIVE JOBS MANAGEMENT ══
+    let pendingDeleteManualJobId = null;
+
+    async function loadManualJobs() {
+      const tbody = document.getElementById('manualJobsTableBody');
+      const badge = document.getElementById('manualJobsCountBadge');
+      if (!tbody) return;
+      try {
+        const res = await fetch('/api/admin/manual-jobs', { headers: getAdminHeaders() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const jobs = data.jobs || [];
+        if (badge) badge.textContent = `${jobs.length} active`;
+        if (jobs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--txt-muted); padding: 20px;">No manually added jobs yet. Use the form above to publish one.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = jobs.map(j => `
+          <tr>
+            <td><strong>#${j.id}</strong></td>
+            <td><strong>${escapeHtml(j.title)}</strong><div style="font-size: 11.5px; color: var(--txt-muted);">${escapeHtml(j.location || 'India')} &bull; ${escapeHtml(j.workplace_type || 'Hybrid')} &bull; ${escapeHtml(j.experience_level || 'Mid-Senior')}</div></td>
+            <td>${escapeHtml(j.company_name)}</td>
+            <td><span class="badge badge-green">${escapeHtml(j.expected_compensation)}</span></td>
+            <td style="max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><a href="${escapeHtml(j.apply_link)}" target="_blank" rel="noopener noreferrer" style="color: #4F46E5; text-decoration: underline;">${escapeHtml(j.apply_link)}</a></td>
+            <td style="font-size: 12px; color: var(--txt-muted); white-space: nowrap;">${escapeHtml(j.created_at || '')}</td>
+            <td><button type="button" onclick="requestDeleteManualJob(${j.id}, '${escapeQuotes(j.title)}')" style="padding: 5px 10px; border-radius: 7px; border: 1px solid #FCA5A5; background: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; cursor: pointer;">Delete</button></td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #EF4444; padding: 20px;">Failed to load manual jobs: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    (function initManualJobForm() {
+      const form = document.getElementById('manualJobForm');
+      const statusEl = document.getElementById('manualJobStatus');
+      const submitBtn = document.getElementById('mjSubmitBtn');
+      const dialog = document.getElementById('confirmDeleteManualJobDialog');
+
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!form.checkValidity()) {
+            const firstInvalid = form.querySelector(':invalid');
+            if (firstInvalid) firstInvalid.focus();
+            form.reportValidity();
+            return;
+          }
+          submitBtn.disabled = true;
+          statusEl.style.color = '#4F46E5';
+          statusEl.textContent = 'Publishing job...';
+          try {
+            const fd = new FormData(form);
+            const payload = Object.fromEntries(fd.entries());
+            const res = await fetch('/api/admin/manual-jobs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...getAdminHeaders() },
+              body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Failed to create job.');
+            statusEl.style.color = '#059669';
+            statusEl.textContent = `Published "${data.job.title}" at ${data.job.company_name}.`;
+            form.reset();
+            await loadManualJobs();
+          } catch (err) {
+            statusEl.style.color = '#DC2626';
+            statusEl.textContent = `Error: ${err.message}`;
+          } finally {
+            submitBtn.disabled = false;
+          }
+        });
+      }
+
+      if (dialog) {
+        dialog.addEventListener('close', async () => {
+          const choice = dialog.returnValue;
+          dialog.returnValue = '';
+          if (choice === 'delete' && pendingDeleteManualJobId !== null) {
+            const idToDelete = pendingDeleteManualJobId;
+            pendingDeleteManualJobId = null;
+            try {
+              const res = await fetch(`/api/admin/manual-jobs/${idToDelete}`, {
+                method: 'DELETE',
+                headers: getAdminHeaders()
+              });
+              if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.detail || `HTTP ${res.status}`);
+              }
+              if (statusEl) {
+                statusEl.style.color = '#059669';
+                statusEl.textContent = `Deleted manual job #${idToDelete}.`;
+              }
+              await loadManualJobs();
+            } catch (err) {
+              if (statusEl) {
+                statusEl.style.color = '#DC2626';
+                statusEl.textContent = `Delete failed: ${err.message}`;
+              }
+            }
+          } else {
+            pendingDeleteManualJobId = null;
+          }
+        });
+      }
+    })();
+
+    function requestDeleteManualJob(jobId, title) {
+      pendingDeleteManualJobId = jobId;
+      const desc = document.getElementById('confirmDeleteManualJobDesc');
+      if (desc) desc.textContent = `Permanently delete "${title}" (#${jobId}) from Active Jobs?`;
+      const dialog = document.getElementById('confirmDeleteManualJobDialog');
+      if (dialog && typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      }
+    }
 
     // Auto-check session on load
     initAdminAuth();

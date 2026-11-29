@@ -113,6 +113,24 @@ def init_db():
     cur.execute("INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('redis_enabled', '0', datetime('now'));")
     cur.execute("INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES ('redis_kill_switch', '1', datetime('now'));")
 
+    # Manually curated Active Jobs table (isolated from automated 14-day ATS purge)
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS manual_jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        company_name TEXT NOT NULL,
+        expected_compensation TEXT NOT NULL,
+        apply_link TEXT NOT NULL,
+        location TEXT DEFAULT 'India',
+        employment_type TEXT DEFAULT 'Full time',
+        workplace_type TEXT DEFAULT 'Hybrid',
+        experience_level TEXT DEFAULT 'Mid-Senior',
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT NOT NULL
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_manual_jobs_active_created ON manual_jobs(is_active, id DESC);")
+
     # Ensure employment_type and time_derived columns exist
     cur.execute("PRAGMA table_info(jobs);")
     existing_job_cols = [col["name"] for col in cur.fetchall()]
@@ -1727,4 +1745,76 @@ def get_db_suggestions(mode: str, q: str = "", limit: int = 100) -> List[Dict[st
             ]
     finally:
         conn.close()
+
+
+def create_manual_job(
+    title: str,
+    company_name: str,
+    expected_compensation: str,
+    apply_link: str,
+    location: str = "India",
+    employment_type: str = "Full time",
+    workplace_type: str = "Hybrid",
+    experience_level: str = "Mid-Senior",
+) -> Dict[str, Any]:
+    """Create a manually curated job posting for the Active Jobs page."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    created_at = get_ist_now_str()
+    try:
+        cur.execute(
+            """
+            INSERT INTO manual_jobs (
+                title, company_name, expected_compensation, apply_link,
+                location, employment_type, workplace_type, experience_level,
+                is_active, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+            """,
+            (
+                title.strip(),
+                company_name.strip(),
+                expected_compensation.strip(),
+                apply_link.strip(),
+                (location or "India").strip(),
+                (employment_type or "Full time").strip(),
+                (workplace_type or "Hybrid").strip(),
+                (experience_level or "Mid-Senior").strip(),
+                created_at,
+            ),
+        )
+        job_id = cur.lastrowid
+        conn.commit()
+        cur.execute("SELECT * FROM manual_jobs WHERE id = ?", (job_id,))
+        row = cur.fetchone()
+        return dict(row) if row else {"id": job_id}
+    finally:
+        conn.close()
+
+
+def get_manual_jobs(active_only: bool = True) -> List[Dict[str, Any]]:
+    """Retrieve manually curated jobs ordered newest first."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        if active_only:
+            cur.execute("SELECT * FROM manual_jobs WHERE is_active = 1 ORDER BY id DESC")
+        else:
+            cur.execute("SELECT * FROM manual_jobs ORDER BY id DESC")
+        return [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def delete_manual_job(job_id: int) -> bool:
+    """Permanently delete a manually curated job by ID."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("DELETE FROM manual_jobs WHERE id = ?", (job_id,))
+        deleted = cur.rowcount > 0
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()
+
 

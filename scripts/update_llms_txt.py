@@ -35,6 +35,7 @@ llms_lines = [
     "",
     "- **Website**: https://corporateguild.com",
     "- **Live Job Portal**: https://corporateguild.com/jobs.html",
+    "- **Curated Active Jobs**: https://corporateguild.com/active-jobs.html",
     "- **Career Guides Directory (100 Specialized Tracks)**: https://corporateguild.com/articles.html",
     "- **Media Kit & Portfolio**: https://corporateguild.com/portfolio.html",
     "- **Contact & Inquiries**: https://corporateguild.com/contact.html",
