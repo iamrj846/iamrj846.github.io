@@ -48,7 +48,11 @@ if [ "$INTEGRITY" != "ok" ]; then
 fi
 
 TOTAL_JOBS=$(sqlite3 "$DB_TEMP" "SELECT COUNT(*) FROM jobs WHERE is_active = 1;" 2>/dev/null || echo "0")
-log "✔ Snapshot verified healthy (Active Jobs: $TOTAL_JOBS)"
+if [ "$TOTAL_JOBS" -eq 0 ]; then
+    log "WARNING: Snapshot has 0 active jobs! Proceeding with sync to maintain 1:1 parity."
+else
+    log "✔ Snapshot verified healthy (Active Jobs: $TOTAL_JOBS)"
+fi
 
 # 3. Synchronize to VM 2 over private Oracle VCN
 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 "ubuntu@$VM2_HOST" "rm -f ${VM2_TARGET_PATH}-wal ${VM2_TARGET_PATH}-shm" 2>/dev/null || true

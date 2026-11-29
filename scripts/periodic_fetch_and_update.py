@@ -24,15 +24,13 @@ from app.database import get_db_connection, save_jobs_to_db, clean_stale_jobs_fr
 from app.services.ats_service import get_ats_service, IST_TZ
 from app.services.ingestion_service import get_ingestion_manager
 
-# Setup logging
-log_dir = ROOT_DIR / "logs"
-log_dir.mkdir(parents=True, exist_ok=True)
+# Setup logging to stdout/stderr (cron redirects output to logs/hourly_fetch.log
+# under the host user so container root never creates root-owned log files)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] [HourlySync] %(message)s",
     handlers=[
-        logging.StreamHandler(),
-        logging.FileHandler(log_dir / "hourly_fetch.log", encoding="utf-8")
+        logging.StreamHandler()
     ]
 )
 logger = logging.getLogger("hourly_sync")

@@ -37,8 +37,10 @@ fi
 echo "========================================================================"
 echo "  🕒 Setting up CorporateGuild Production Cron Jobs"
 echo "========================================================================"
-echo "1. 1-Hour Periodic ATS Data Fetch & Database Refresh:"
+if [ "$IS_GATEWAY" = true ]; then
+echo "1. 1-Hour Periodic ATS Data Fetch & Database Refresh (Gateway only):"
 echo "   $FETCH_CRON"
+fi
 echo "2. 1-Hour SQLite Online Backup to OCI Object Storage:"
 echo "   $BACKUP_CRON"
 echo "3. 10-Minute Anti-Idle Keep-Alive:"
@@ -56,8 +58,10 @@ if command -v crontab &> /dev/null; then
         if [ -n "$EXISTING_CRON" ]; then
             echo "$EXISTING_CRON"
         fi
-        echo "# CorporateGuild 1-Hour Periodic ATS Data Fetch & Database Refresh"
-        echo "$FETCH_CRON"
+        if [ "$IS_GATEWAY" = true ]; then
+            echo "# CorporateGuild 1-Hour Periodic ATS Data Fetch & Database Refresh"
+            echo "$FETCH_CRON"
+        fi
         echo "# CorporateGuild 1-Hour SQLite Backup to OCI Object Storage"
         echo "$BACKUP_CRON"
         echo "# CorporateGuild 10-Minute Anti-Idle Keep-Alive"
