@@ -1604,6 +1604,68 @@
     </form>
   </dialog>
 
+  <!-- Edit Manual Job Dialog -->
+  <dialog id="editManualJobDialog" class="cg-confirm-dialog" style="max-width: 720px;" aria-labelledby="editManualJobTitle">
+    <h2 id="editManualJobTitle" style="font-size: 18px; font-weight: 800; margin: 0 0 14px 0;">Edit Active Job</h2>
+    <form id="editManualJobForm">
+      <input type="hidden" id="editMjId" name="id" />
+      <div class="manual-job-form-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+        <div class="manual-job-field">
+          <label for="editMjTitle">Job Title <span aria-hidden="true">*</span></label>
+          <input type="text" id="editMjTitle" name="title" required minlength="2" />
+        </div>
+        <div class="manual-job-field">
+          <label for="editMjCompany">Company Name <span aria-hidden="true">*</span></label>
+          <input type="text" id="editMjCompany" name="company_name" required minlength="2" />
+        </div>
+        <div class="manual-job-field">
+          <label for="editMjComp">Expected Compensation <span aria-hidden="true">*</span></label>
+          <input type="text" id="editMjComp" name="expected_compensation" required />
+        </div>
+        <div class="manual-job-field">
+          <label for="editMjApply">Direct Apply Link <span aria-hidden="true">*</span></label>
+          <input type="url" id="editMjApply" name="apply_link" required pattern="https?://.+" autocorrect="off" autocapitalize="none" spellcheck="false" />
+        </div>
+        <div class="manual-job-field">
+          <label for="editMjLocation">Location</label>
+          <input type="text" id="editMjLocation" name="location" />
+        </div>
+        <div class="manual-job-field">
+          <label for="editMjEmployment">Employment Type</label>
+          <select id="editMjEmployment" name="employment_type">
+            <option value="Full time">Full time</option>
+            <option value="Internship">Internship</option>
+            <option value="Contract">Contract</option>
+            <option value="Part time">Part time</option>
+          </select>
+        </div>
+        <div class="manual-job-field">
+          <label for="editMjWorkplace">Workplace Type</label>
+          <select id="editMjWorkplace" name="workplace_type">
+            <option value="Hybrid">Hybrid</option>
+            <option value="Remote">Remote</option>
+            <option value="In office">In office</option>
+          </select>
+        </div>
+        <div class="manual-job-field">
+          <label for="editMjExperience">Experience Level</label>
+          <select id="editMjExperience" name="experience_level">
+            <option value="Mid-Senior">Mid-Senior</option>
+            <option value="Entry level">Entry level</option>
+            <option value="Senior">Senior</option>
+            <option value="Manager">Manager</option>
+            <option value="Director">Director</option>
+          </select>
+        </div>
+      </div>
+      <div id="editManualJobStatus" class="manual-job-status" role="status" aria-live="polite"></div>
+      <div class="cg-dialog-actions">
+        <button type="button" class="btn-dialog-cancel" onclick="closeEditManualJobDialog()">Cancel</button>
+        <button type="submit" id="editMjSubmitBtn" class="btn-add-user">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Add User Modal -->
   <div class="auth-overlay" id="addUserModal" style="display: none;">
     <div class="auth-modal" style="max-width: 440px;">
@@ -2822,6 +2884,7 @@
 
     // ══ MANUAL ACTIVE JOBS MANAGEMENT ══
     let pendingDeleteManualJobId = null;
+    let manualJobsById = {};
 
     async function loadManualJobs() {
       const tbody = document.getElementById('manualJobsTableBody');
@@ -2832,6 +2895,8 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const jobs = data.jobs || [];
+        manualJobsById = {};
+        jobs.forEach(j => { manualJobsById[j.id] = j; });
         if (badge) badge.textContent = `${jobs.length} active`;
         if (jobs.length === 0) {
           tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--txt-muted); padding: 20px;">No manually added jobs yet. Use the form above to publish one.</td></tr>';
@@ -2845,7 +2910,10 @@
             <td><span class="badge badge-green">${escapeHtml(j.expected_compensation)}</span></td>
             <td style="max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><a href="${escapeHtml(j.apply_link)}" target="_blank" rel="noopener noreferrer" style="color: #4F46E5; text-decoration: underline;">${escapeHtml(j.apply_link)}</a></td>
             <td style="font-size: 12px; color: var(--txt-muted); white-space: nowrap;">${escapeHtml(j.created_at || '')}</td>
-            <td><button type="button" onclick="requestDeleteManualJob(${j.id}, '${escapeQuotes(j.title)}')" style="padding: 5px 10px; border-radius: 7px; border: 1px solid #FCA5A5; background: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; cursor: pointer;">Delete</button></td>
+            <td style="white-space: nowrap; display: flex; gap: 6px;">
+              <button type="button" onclick="openEditManualJob(${j.id})" style="padding: 5px 10px; border-radius: 7px; border: 1px solid #C7D2FE; background: #EEF2FF; color: #4338CA; font-size: 12px; font-weight: 700; cursor: pointer;">Edit</button>
+              <button type="button" onclick="requestDeleteManualJob(${j.id}, '${escapeQuotes(j.title)}')" style="padding: 5px 10px; border-radius: 7px; border: 1px solid #FCA5A5; background: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; cursor: pointer;">Delete</button>
+            </td>
           </tr>
         `).join('');
       } catch (err) {
@@ -2937,6 +3005,75 @@
         dialog.showModal();
       }
     }
+
+    function openEditManualJob(jobId) {
+      const job = manualJobsById[jobId];
+      if (!job) return;
+      document.getElementById('editMjId').value = job.id;
+      document.getElementById('editMjTitle').value = job.title || '';
+      document.getElementById('editMjCompany').value = job.company_name || '';
+      document.getElementById('editMjComp').value = job.expected_compensation || '';
+      document.getElementById('editMjApply').value = job.apply_link || '';
+      document.getElementById('editMjLocation').value = job.location || 'India';
+      document.getElementById('editMjEmployment').value = job.employment_type || 'Full time';
+      document.getElementById('editMjWorkplace').value = job.workplace_type || 'Hybrid';
+      document.getElementById('editMjExperience').value = job.experience_level || 'Mid-Senior';
+      const editStatus = document.getElementById('editManualJobStatus');
+      if (editStatus) editStatus.textContent = '';
+      const dialog = document.getElementById('editManualJobDialog');
+      if (dialog && typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      }
+    }
+
+    function closeEditManualJobDialog() {
+      const dialog = document.getElementById('editManualJobDialog');
+      if (dialog && dialog.open) dialog.close();
+    }
+
+    (function initEditManualJobForm() {
+      const form = document.getElementById('editManualJobForm');
+      const editStatus = document.getElementById('editManualJobStatus');
+      const saveBtn = document.getElementById('editMjSubmitBtn');
+      const mainStatus = document.getElementById('manualJobStatus');
+      if (!form) return;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!form.checkValidity()) {
+          const firstInvalid = form.querySelector(':invalid');
+          if (firstInvalid) firstInvalid.focus();
+          form.reportValidity();
+          return;
+        }
+        const jobId = document.getElementById('editMjId').value;
+        saveBtn.disabled = true;
+        editStatus.style.color = '#4F46E5';
+        editStatus.textContent = 'Saving changes...';
+        try {
+          const fd = new FormData(form);
+          const payload = Object.fromEntries(fd.entries());
+          delete payload.id;
+          const res = await fetch(`/api/admin/manual-jobs/${jobId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', ...getAdminHeaders() },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          closeEditManualJobDialog();
+          if (mainStatus) {
+            mainStatus.style.color = '#059669';
+            mainStatus.textContent = `Updated "${data.job.title}" (#${jobId}).`;
+          }
+          await loadManualJobs();
+        } catch (err) {
+          editStatus.style.color = '#DC2626';
+          editStatus.textContent = `Error: ${err.message}`;
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+    })();
 
     // Auto-check session on load
     initAdminAuth();

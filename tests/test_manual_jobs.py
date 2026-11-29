@@ -2,7 +2,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.database import init_db, create_manual_job, get_manual_jobs, delete_manual_job
+from app.database import init_db, create_manual_job, get_manual_jobs, update_manual_job, delete_manual_job
 from app.routers.admin import verify_admin_session
 
 
@@ -25,6 +25,22 @@ def test_manual_jobs_db_crud():
 
     jobs = get_manual_jobs(active_only=True)
     assert any(j["id"] == created["id"] for j in jobs)
+
+    updated = update_manual_job(
+        job_id=created["id"],
+        title="Principal Platform Engineer",
+        company_name="Acme Corp India",
+        expected_compensation="₹45 – 60 LPA",
+        apply_link="https://acme.example.com/jobs/principal-platform",
+        location="Remote",
+        employment_type="Full time",
+        workplace_type="Remote",
+        experience_level="Senior",
+    )
+    assert updated is not None
+    assert updated["title"] == "Principal Platform Engineer"
+    assert updated["expected_compensation"] == "₹45 – 60 LPA"
+    assert updated["workplace_type"] == "Remote"
 
     assert delete_manual_job(created["id"]) is True
     assert delete_manual_job(created["id"]) is False
@@ -82,6 +98,40 @@ def test_manual_jobs_api_and_pages():
         pub_resp = client.get("/api/jobs/manual")
         assert pub_resp.status_code == 200
         assert any(j["id"] == job_id for j in pub_resp.json()["results"])
+
+        # Update all fields
+        upd_resp = client.put(f"/api/admin/manual-jobs/{job_id}", json={
+            "title": "Staff Backend Engineer",
+            "company_name": "FinTechX Global",
+            "expected_compensation": "₹50 – 65 LPA",
+            "apply_link": "https://fintechx.example.com/careers/456",
+            "location": "Bengaluru",
+            "employment_type": "Contract",
+            "workplace_type": "Hybrid",
+            "experience_level": "Director",
+        })
+        assert upd_resp.status_code == 200
+        assert upd_resp.json()["job"]["title"] == "Staff Backend Engineer"
+        assert upd_resp.json()["job"]["expected_compensation"] == "₹50 – 65 LPA"
+        assert upd_resp.json()["job"]["employment_type"] == "Contract"
+
+        # Invalid URL on update rejected
+        bad_upd = client.put(f"/api/admin/manual-jobs/{job_id}", json={
+            "title": "Staff Backend Engineer",
+            "company_name": "FinTechX Global",
+            "expected_compensation": "₹50 – 65 LPA",
+            "apply_link": "not-a-url",
+        })
+        assert bad_upd.status_code == 400
+
+        # Non-existent ID on update returns 404
+        missing_upd = client.put("/api/admin/manual-jobs/99999999", json={
+            "title": "Staff Backend Engineer",
+            "company_name": "FinTechX Global",
+            "expected_compensation": "₹50 – 65 LPA",
+            "apply_link": "https://fintechx.example.com/careers/456",
+        })
+        assert missing_upd.status_code == 404
 
         # Delete
         del_resp = client.delete(f"/api/admin/manual-jobs/{job_id}")

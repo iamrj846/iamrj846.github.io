@@ -1818,3 +1818,47 @@ def delete_manual_job(job_id: int) -> bool:
         conn.close()
 
 
+def update_manual_job(
+    job_id: int,
+    title: str,
+    company_name: str,
+    expected_compensation: str,
+    apply_link: str,
+    location: str = "India",
+    employment_type: str = "Full time",
+    workplace_type: str = "Hybrid",
+    experience_level: str = "Mid-Senior",
+) -> Optional[Dict[str, Any]]:
+    """Update all editable fields of a manually curated job by ID."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            UPDATE manual_jobs
+            SET title = ?, company_name = ?, expected_compensation = ?, apply_link = ?,
+                location = ?, employment_type = ?, workplace_type = ?, experience_level = ?
+            WHERE id = ?
+            """,
+            (
+                title.strip(),
+                company_name.strip(),
+                expected_compensation.strip(),
+                apply_link.strip(),
+                (location or "India").strip(),
+                (employment_type or "Full time").strip(),
+                (workplace_type or "Hybrid").strip(),
+                (experience_level or "Mid-Senior").strip(),
+                job_id,
+            ),
+        )
+        if cur.rowcount == 0:
+            return None
+        conn.commit()
+        cur.execute("SELECT * FROM manual_jobs WHERE id = ?", (job_id,))
+        row = cur.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+

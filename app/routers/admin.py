@@ -561,20 +561,7 @@ class ManualJobCreateRequest(BaseModel):
     experience_level: Optional[str] = "Mid-Senior"
 
 
-@router.get("/manual-jobs")
-async def admin_list_manual_jobs(admin_user: Dict[str, Any] = Depends(verify_admin_session)):
-    from app.database import get_manual_jobs
-    jobs = get_manual_jobs(active_only=False)
-    return {"success": True, "jobs": jobs, "total": len(jobs)}
-
-
-@router.post("/manual-jobs")
-async def admin_create_manual_job(
-    payload: ManualJobCreateRequest,
-    admin_user: Dict[str, Any] = Depends(verify_admin_session),
-):
-    from app.database import create_manual_job
-
+def _validate_manual_job_payload(payload: ManualJobCreateRequest) -> Dict[str, str]:
     title = payload.title.strip()
     company_name = payload.company_name.strip()
     expected_compensation = payload.expected_compensation.strip()
@@ -589,17 +576,48 @@ async def admin_create_manual_job(
     if not (apply_link.startswith("http://") or apply_link.startswith("https://")):
         raise HTTPException(status_code=400, detail="Direct apply link must start with http:// or https://.")
 
-    job = create_manual_job(
-        title=title,
-        company_name=company_name,
-        expected_compensation=expected_compensation,
-        apply_link=apply_link,
-        location=payload.location or "India",
-        employment_type=payload.employment_type or "Full time",
-        workplace_type=payload.workplace_type or "Hybrid",
-        experience_level=payload.experience_level or "Mid-Senior",
-    )
+    return {
+        "title": title,
+        "company_name": company_name,
+        "expected_compensation": expected_compensation,
+        "apply_link": apply_link,
+        "location": (payload.location or "India").strip(),
+        "employment_type": (payload.employment_type or "Full time").strip(),
+        "workplace_type": (payload.workplace_type or "Hybrid").strip(),
+        "experience_level": (payload.experience_level or "Mid-Senior").strip(),
+    }
+
+
+@router.get("/manual-jobs")
+async def admin_list_manual_jobs(admin_user: Dict[str, Any] = Depends(verify_admin_session)):
+    from app.database import get_manual_jobs
+    jobs = get_manual_jobs(active_only=False)
+    return {"success": True, "jobs": jobs, "total": len(jobs)}
+
+
+@router.post("/manual-jobs")
+async def admin_create_manual_job(
+    payload: ManualJobCreateRequest,
+    admin_user: Dict[str, Any] = Depends(verify_admin_session),
+):
+    from app.database import create_manual_job
+    fields = _validate_manual_job_payload(payload)
+    job = create_manual_job(**fields)
     return {"success": True, "message": "Active job created successfully.", "job": job}
+
+
+@router.put("/manual-jobs/{job_id}")
+async def admin_update_manual_job(
+    job_id: int,
+    payload: ManualJobCreateRequest,
+    admin_user: Dict[str, Any] = Depends(verify_admin_session),
+):
+    from app.database import update_manual_job
+    fields = _validate_manual_job_payload(payload)
+    job = update_manual_job(job_id=job_id, **fields)
+    if not job:
+        raise HTTPException(status_code=404, detail="Manual job not found.")
+    return {"success": True, "message": f"Manual job #{job_id} updated successfully.", "job": job}
 
 
 @router.delete("/manual-jobs/{job_id}")
