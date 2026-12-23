@@ -241,11 +241,10 @@ async def get_jobs_stats():
         db_count = get_total_jobs_in_db()
     except Exception:
         pass
-    total_jobs = max(db_count, 12500)
     return {
-        "total_jobs": total_jobs,
+        "total_jobs": db_count,
         "total_companies": total_companies,
-        "formatted_jobs": f"{total_jobs:,}+",
+        "formatted_jobs": f"{db_count:,}",
         "formatted_companies": f"{total_companies:,}+"
     }
 
