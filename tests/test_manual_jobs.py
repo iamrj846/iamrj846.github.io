@@ -139,3 +139,107 @@ def test_manual_jobs_api_and_pages():
         assert client.delete(f"/api/admin/manual-jobs/{job_id}").status_code == 404
     finally:
         app.dependency_overrides.pop(verify_admin_session, None)
+
+
+def test_manual_jobs_api_key_endpoint():
+    init_db()
+    client = TestClient(app)
+
+    # Wrong API key rejected (401)
+    bad_key_resp = client.get(
+        "/api/admin/manual-jobs/add",
+        params={
+            "api_key": "wrongkey",
+            "title": "Test API Job",
+            "company_name": "Acme",
+            "expected_compensation": "₹20 LPA",
+            "apply_link": "https://acme.example.com/apply",
+        },
+    )
+    assert bad_key_resp.status_code == 401
+
+    # Missing API key rejected (422)
+    missing_key_resp = client.get(
+        "/api/admin/manual-jobs/add",
+        params={
+            "title": "Test API Job",
+            "company_name": "Acme",
+            "expected_compensation": "₹20 LPA",
+            "apply_link": "https://acme.example.com/apply",
+        },
+    )
+    assert missing_key_resp.status_code == 422
+
+    # Valid GET with custom free-text employment_type, workplace_type, experience_level
+    created_ids = []
+    try:
+        resp = client.get(
+            "/api/admin/manual-jobs/add",
+            params={
+                "api_key": "jainraunak846",
+                "title": "AI Solutions Architect",
+                "company_name": "CloudNova",
+                "expected_compensation": "₹45 – 60 LPA",
+                "apply_link": "https://cloudnova.example.com/jobs/ai-arch",
+                "location": "Bengaluru / Remote",
+                "employment_type": "Contract-to-Hire",
+                "workplace_type": "Hybrid (2 days/week)",
+                "experience_level": "6-10 Years",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        job = resp.json()["job"]
+        created_ids.append(job["id"])
+        assert job["title"] == "AI Solutions Architect"
+        assert job["company_name"] == "CloudNova"
+        assert job["expected_compensation"] == "₹45 – 60 LPA"
+        assert job["apply_link"] == "https://cloudnova.example.com/jobs/ai-arch"
+        assert job["location"] == "Bengaluru / Remote"
+        assert job["employment_type"] == "Contract-to-Hire"
+        assert job["workplace_type"] == "Hybrid (2 days/week)"
+        assert job["experience_level"] == "6-10 Years"
+
+        # Valid POST with experience_type alias & whitespace defaults
+        resp_post = client.post(
+            "/api/admin/manual-jobs/add",
+            params={
+                "api_key": "jainraunak846",
+                "title": "Graduate Trainee Engineer",
+                "company_name": "NextGen Systems",
+                "expected_compensation": "₹8 – 12 LPA",
+                "apply_link": "https://nextgen.example.com/careers/gte",
+                "location": "   ",
+                "employment_type": "Apprenticeship",
+                "workplace_type": "Onsite (5 days)",
+                "experience_type": "Freshers (0-1 Yr)",
+            },
+        )
+        assert resp_post.status_code == 200, resp_post.text
+        job2 = resp_post.json()["job"]
+        created_ids.append(job2["id"])
+        assert job2["location"] == "India"
+        assert job2["employment_type"] == "Apprenticeship"
+        assert job2["workplace_type"] == "Onsite (5 days)"
+        assert job2["experience_level"] == "Freshers (0-1 Yr)"
+
+        # Verify invalid apply_link rejected (400)
+        bad_url = client.get(
+            "/api/admin/manual-jobs/add",
+            params={
+                "api_key": "jainraunak846",
+                "title": "Bad URL Role",
+                "company_name": "Acme",
+                "expected_compensation": "₹10 LPA",
+                "apply_link": "ftp://bad.example.com",
+            },
+        )
+        assert bad_url.status_code == 400
+
+        # Confirm both appear on public /api/jobs/manual
+        pub = client.get("/api/jobs/manual")
+        assert pub.status_code == 200
+        pub_ids = {j["id"] for j in pub.json()["results"]}
+        assert set(created_ids).issubset(pub_ids)
+    finally:
+        for jid in created_ids:
+            delete_manual_job(jid)

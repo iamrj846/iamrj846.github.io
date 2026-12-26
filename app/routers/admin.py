@@ -1,6 +1,8 @@
 from typing import Optional, Dict, Any
-from fastapi import APIRouter, Request, Response, HTTPException, Depends, BackgroundTasks
+from fastapi import APIRouter, Request, Response, HTTPException, Depends, BackgroundTasks, Query
 from pydantic import BaseModel
+import hmac
+import os
 import secrets
 
 from app.config import get_config
@@ -581,11 +583,50 @@ def _validate_manual_job_payload(payload: ManualJobCreateRequest) -> Dict[str, s
         "company_name": company_name,
         "expected_compensation": expected_compensation,
         "apply_link": apply_link,
-        "location": (payload.location or "India").strip(),
-        "employment_type": (payload.employment_type or "Full time").strip(),
-        "workplace_type": (payload.workplace_type or "Hybrid").strip(),
-        "experience_level": (payload.experience_level or "Mid-Senior").strip(),
+        "location": payload.location.strip() if payload.location and payload.location.strip() else "India",
+        "employment_type": payload.employment_type.strip() if payload.employment_type and payload.employment_type.strip() else "Full time",
+        "workplace_type": payload.workplace_type.strip() if payload.workplace_type and payload.workplace_type.strip() else "Hybrid",
+        "experience_level": payload.experience_level.strip() if payload.experience_level and payload.experience_level.strip() else "Mid-Senior",
     }
+
+
+@router.api_route("/manual-jobs/add", methods=["GET", "POST"])
+async def api_key_create_manual_job(
+    api_key: str = Query(..., description="API key for manual job posting"),
+    title: str = Query(..., description="Job title"),
+    company_name: str = Query(..., description="Company name"),
+    expected_compensation: str = Query(..., description="Expected compensation"),
+    apply_link: str = Query(..., description="Direct apply link (http/https)"),
+    location: Optional[str] = Query("India", description="Job location"),
+    employment_type: Optional[str] = Query("Full time", description="Employment type (any custom value allowed)"),
+    workplace_type: Optional[str] = Query("Hybrid", description="Workplace type (any custom value allowed)"),
+    experience_level: Optional[str] = Query(None, description="Experience level/type (any custom value allowed)"),
+    experience_type: Optional[str] = Query(None, description="Alias for experience_level (any custom value allowed)"),
+):
+    from app.database import create_manual_job
+
+    expected_key = os.getenv("MANUAL_JOB_API_KEY", "jainraunak846")
+    if not hmac.compare_digest(api_key.strip(), expected_key):
+        raise HTTPException(status_code=401, detail="Invalid API key.")
+
+    resolved_experience = (
+        experience_level.strip() if experience_level and experience_level.strip()
+        else (experience_type.strip() if experience_type and experience_type.strip() else "Mid-Senior")
+    )
+
+    payload = ManualJobCreateRequest(
+        title=title,
+        company_name=company_name,
+        expected_compensation=expected_compensation,
+        apply_link=apply_link,
+        location=location,
+        employment_type=employment_type,
+        workplace_type=workplace_type,
+        experience_level=resolved_experience,
+    )
+    fields = _validate_manual_job_payload(payload)
+    job = create_manual_job(**fields)
+    return {"success": True, "message": "Active job created successfully.", "job": job}
 
 
 @router.get("/manual-jobs")
