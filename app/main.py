@@ -199,6 +199,18 @@ async def serve_favicon():
         return FileResponse(str(STATIC_DIR / "favicon.ico"))
     return FileResponse(str(STATIC_DIR / "logo.png"))
 
+@app.api_route("/favicon.png", methods=["GET", "HEAD"])
+async def serve_favicon_png():
+    if (STATIC_DIR / "favicon.png").exists():
+        return FileResponse(str(STATIC_DIR / "favicon.png"), media_type="image/png")
+    return FileResponse(str(STATIC_DIR / "logo.png"), media_type="image/png")
+
+@app.api_route("/apple-touch-icon.png", methods=["GET", "HEAD"])
+async def serve_apple_touch_icon():
+    if (STATIC_DIR / "apple-touch-icon.png").exists():
+        return FileResponse(str(STATIC_DIR / "apple-touch-icon.png"), media_type="image/png")
+    return FileResponse(str(STATIC_DIR / "logo.png"), media_type="image/png")
+
 @app.api_route("/jobs", methods=["GET", "HEAD"])
 @app.api_route("/jobs.html", methods=["GET", "HEAD"])
 async def serve_jobs():

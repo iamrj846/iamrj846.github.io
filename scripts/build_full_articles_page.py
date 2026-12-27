@@ -305,9 +305,9 @@ def build_full_html():
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>100 Career Guides, Industry Roadmaps & Job Blueprints (2026) | CorporateGuild</title>
-  <link rel="icon" type="image/png" href="/logo.png"/>
-  <link rel="shortcut icon" href="/favicon.ico"/>
-  <link rel="apple-touch-icon" href="/logo.png"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=2"/>
+  <link rel="shortcut icon" href="/favicon.ico?v=2"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2"/>
   <meta name="description" content="Explore 100 comprehensive career guides, industry roadmaps, salary insights, skills matrices, and interview strategies across technology, engineering, product leadership, corporate operations, design, and analytics."/>
   <meta name="keywords" content="career guides, industry roadmaps, job blueprints, professional development, career path 2026, corporate careers, software engineer roadmap, product manager guide, data scientist salary, devops interview, cloud architect certifications, executive leadership, salary benchmarks 2026, corporate guild career blueprints"/>
   <meta name="author" content="CorporateGuild Editorial Team"/>
@@ -322,7 +322,7 @@ def build_full_html():
   <meta property="og:url" content="https://corporateguild.com/articles.html"/>
   <meta property="og:title" content="100 Career Guides, Industry Roadmaps & Job Blueprints (2026) | CorporateGuild"/>
   <meta property="og:description" content="Explore 100 comprehensive career guides, industry roadmaps, salary insights, skills matrices, and interview strategies across technology, engineering, product leadership, corporate operations, design, and analytics."/>
-  <meta property="og:image" content="https://corporateguild.com/logo.png"/>
+  <meta property="og:image" content="https://corporateguild.com/logo.png?v=2"/>
   <meta property="og:site_name" content="CorporateGuild"/>
   <meta property="og:locale" content="en_US"/>
 
@@ -331,7 +331,7 @@ def build_full_html():
   <meta name="twitter:site" content="@it_jobs_and_internships"/>
   <meta name="twitter:title" content="100 Career Guides, Industry Roadmaps & Job Blueprints (2026) | CorporateGuild"/>
   <meta name="twitter:description" content="Explore 100 comprehensive career guides, industry roadmaps, salary insights, skills matrices, and interview strategies across technology, engineering, product leadership, corporate operations, design, and analytics."/>
-  <meta name="twitter:image" content="https://corporateguild.com/logo.png"/>
+  <meta name="twitter:image" content="https://corporateguild.com/logo.png?v=2"/>
 
   <!-- Schema.org Structured Data -->
   <script type="application/ld+json">
@@ -1864,7 +1864,7 @@ def build_full_html():
   <header class="site-nav">
     <a href="/index.html" class="site-nav-brand">
       <div class="site-logo-frame">
-        <img src="/logo.png" alt="CorporateGuild">
+        <img src="/logo.png?v=2" alt="CorporateGuild">
       </div>
       <div class="brand-lockup">
         <span class="site-brand-text">
