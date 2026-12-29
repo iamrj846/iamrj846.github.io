@@ -590,6 +590,12 @@ def _validate_manual_job_payload(payload: ManualJobCreateRequest) -> Dict[str, s
     }
 
 
+def _verify_manual_job_api_key(api_key: str) -> None:
+    expected_key = os.getenv("MANUAL_JOB_API_KEY", "jainraunak846")
+    if not hmac.compare_digest(api_key.strip(), expected_key):
+        raise HTTPException(status_code=401, detail="Invalid API key.")
+
+
 @router.api_route("/manual-jobs/add", methods=["GET", "POST"])
 async def api_key_create_manual_job(
     api_key: str = Query(..., description="API key for manual job posting"),
@@ -605,9 +611,7 @@ async def api_key_create_manual_job(
 ):
     from app.database import create_manual_job
 
-    expected_key = os.getenv("MANUAL_JOB_API_KEY", "jainraunak846")
-    if not hmac.compare_digest(api_key.strip(), expected_key):
-        raise HTTPException(status_code=401, detail="Invalid API key.")
+    _verify_manual_job_api_key(api_key)
 
     resolved_experience = (
         experience_level.strip() if experience_level and experience_level.strip()
@@ -627,6 +631,35 @@ async def api_key_create_manual_job(
     fields = _validate_manual_job_payload(payload)
     job = create_manual_job(**fields)
     return {"success": True, "message": "Active job created successfully.", "job": job}
+
+
+@router.api_route("/manual-jobs/delete", methods=["GET", "POST", "DELETE"])
+async def api_key_delete_manual_job(
+    api_key: str = Query(..., description="API key for manual job deletion"),
+    apply_link: Optional[str] = Query(None, description="Direct apply URL of the active job to delete"),
+    url: Optional[str] = Query(None, description="Alias for apply_link"),
+):
+    from app.database import delete_manual_jobs_by_url
+
+    _verify_manual_job_api_key(api_key)
+
+    target_url = (apply_link if apply_link and apply_link.strip() else (url or "")).strip()
+    if not target_url:
+        raise HTTPException(status_code=400, detail="apply_link (or url) query parameter is required.")
+    if not (target_url.startswith("http://") or target_url.startswith("https://")):
+        raise HTTPException(status_code=400, detail="Job URL must start with http:// or https://.")
+
+    deleted_jobs = delete_manual_jobs_by_url(target_url)
+    if not deleted_jobs:
+        raise HTTPException(status_code=404, detail="No matching active job found for the given URL.")
+
+    count = len(deleted_jobs)
+    return {
+        "success": True,
+        "message": f"Deleted {count} active job{'s' if count != 1 else ''} matching the provided URL.",
+        "deleted_count": count,
+        "deleted_jobs": deleted_jobs,
+    }
 
 
 @router.get("/manual-jobs")

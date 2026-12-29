@@ -243,3 +243,102 @@ def test_manual_jobs_api_key_endpoint():
     finally:
         for jid in created_ids:
             delete_manual_job(jid)
+
+
+def test_manual_jobs_api_key_delete_by_url_endpoint():
+    init_db()
+    client = TestClient(app)
+
+    # Wrong / missing API key rejected
+    assert client.delete(
+        "/api/admin/manual-jobs/delete",
+        params={"api_key": "wrongkey", "apply_link": "https://del.example.com/job/1"},
+    ).status_code == 401
+    assert client.delete(
+        "/api/admin/manual-jobs/delete",
+        params={"apply_link": "https://del.example.com/job/1"},
+    ).status_code == 422
+
+    # Missing / invalid URL rejected
+    assert client.delete(
+        "/api/admin/manual-jobs/delete",
+        params={"api_key": "jainraunak846"},
+    ).status_code == 400
+    assert client.get(
+        "/api/admin/manual-jobs/delete",
+        params={"api_key": "jainraunak846", "apply_link": "ftp://bad.example.com/job"},
+    ).status_code == 400
+
+    # Non-existent URL returns 404
+    assert client.delete(
+        "/api/admin/manual-jobs/delete",
+        params={"api_key": "jainraunak846", "apply_link": "https://del.example.com/does-not-exist"},
+    ).status_code == 404
+
+    created_ids = []
+    try:
+        # 1. Delete via DELETE with trailing slash normalization
+        j1 = create_manual_job(
+            title="Delete Test 1",
+            company_name="DelCorp",
+            expected_compensation="₹20 LPA",
+            apply_link="https://del.example.com/jobs/role-1",
+        )
+        created_ids.append(j1["id"])
+        r1 = client.delete(
+            "/api/admin/manual-jobs/delete",
+            params={"api_key": "jainraunak846", "apply_link": "https://del.example.com/jobs/role-1/"},
+        )
+        assert r1.status_code == 200, r1.text
+        assert r1.json()["deleted_count"] == 1
+        assert r1.json()["deleted_jobs"][0]["id"] == j1["id"]
+        created_ids.remove(j1["id"])
+
+        # 2. Delete via GET with case-insensitive fallback
+        j2 = create_manual_job(
+            title="Delete Test 2",
+            company_name="DelCorp",
+            expected_compensation="₹22 LPA",
+            apply_link="https://del.example.com/Jobs/Role-2",
+        )
+        created_ids.append(j2["id"])
+        r2 = client.get(
+            "/api/admin/manual-jobs/delete",
+            params={"api_key": "jainraunak846", "apply_link": "https://del.example.com/jobs/role-2"},
+        )
+        assert r2.status_code == 200, r2.text
+        assert r2.json()["deleted_count"] == 1
+        assert r2.json()["deleted_jobs"][0]["id"] == j2["id"]
+        created_ids.remove(j2["id"])
+
+        # 3. Delete duplicate URLs via POST using `url` alias
+        j3a = create_manual_job(
+            title="Delete Test 3a",
+            company_name="DelCorp",
+            expected_compensation="₹25 LPA",
+            apply_link="https://del.example.com/jobs/role-3?gh_jid=123",
+        )
+        j3b = create_manual_job(
+            title="Delete Test 3b",
+            company_name="DelCorp",
+            expected_compensation="₹25 LPA",
+            apply_link="https://del.example.com/jobs/role-3?gh_jid=123",
+        )
+        created_ids.extend([j3a["id"], j3b["id"]])
+        r3 = client.post(
+            "/api/admin/manual-jobs/delete",
+            params={"api_key": "jainraunak846", "url": "https://del.example.com/jobs/role-3?gh_jid=123"},
+        )
+        assert r3.status_code == 200, r3.text
+        assert r3.json()["deleted_count"] == 2
+        assert {j["id"] for j in r3.json()["deleted_jobs"]} == {j3a["id"], j3b["id"]}
+        created_ids.remove(j3a["id"])
+        created_ids.remove(j3b["id"])
+
+        # Confirm none remain on public /api/jobs/manual
+        pub_ids = {j["id"] for j in client.get("/api/jobs/manual").json()["results"]}
+        assert not ({j1["id"], j2["id"], j3a["id"], j3b["id"]} & pub_ids)
+    finally:
+        for jid in created_ids:
+            delete_manual_job(jid)
+

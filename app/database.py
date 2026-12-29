@@ -1818,6 +1818,44 @@ def delete_manual_job(job_id: int) -> bool:
         conn.close()
 
 
+def delete_manual_jobs_by_url(apply_link: str) -> List[Dict[str, Any]]:
+    """Permanently delete manually curated active job(s) matching apply_link.
+
+    Normalizes surrounding whitespace and trailing slashes. Tries exact match
+    first (preserving case-sensitive query tokens) and falls back to a
+    case-insensitive match if no exact match exists.
+    """
+    normalized = (apply_link or "").strip().rstrip("/")
+    if not normalized:
+        return []
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT * FROM manual_jobs WHERE RTRIM(TRIM(apply_link), '/') = ? ORDER BY id DESC",
+            (normalized,),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+        if not rows:
+            cur.execute(
+                "SELECT * FROM manual_jobs WHERE LOWER(RTRIM(TRIM(apply_link), '/')) = LOWER(?) ORDER BY id DESC",
+                (normalized,),
+            )
+            rows = [dict(r) for r in cur.fetchall()]
+
+        if not rows:
+            return []
+
+        ids = [r["id"] for r in rows]
+        placeholders = ",".join("?" for _ in ids)
+        cur.execute(f"DELETE FROM manual_jobs WHERE id IN ({placeholders})", ids)
+        conn.commit()
+        return rows
+    finally:
+        conn.close()
+
+
 def update_manual_job(
     job_id: int,
     title: str,
